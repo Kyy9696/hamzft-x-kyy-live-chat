@@ -1,0 +1,275 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KONTAK ADMIN HAMZFT X KYY</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080e1c;color:#edf3ff;font-family:Arial,sans-serif}
+header{padding:20px;background:#101c32;border-bottom:1px solid #243653}
+h2{margin:0;font-size:19px}
+.sub{color:#91a8c9;font-size:12px;margin-top:7px}
+main{max-width:650px;margin:auto;padding:18px}
+.card{background:#111d31;border:1px solid #263b5c;border-radius:15px;padding:16px;margin-bottom:14px}
+input,button{width:100%;padding:13px;border-radius:10px;border:1px solid #344967;background:#0b1425;color:white;margin-top:10px;font-size:15px}
+button{background:#2675ed;border:0;font-weight:bold;cursor:pointer}
+button.secondary{background:#263a59}
+button:disabled{opacity:.5}
+.admin{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.admin button{width:auto;min-width:85px;margin:0}
+small{color:#a2b5d2}
+#chat{height:55vh;overflow:auto;padding:12px;background:#091323;border-radius:12px;margin:12px 0}
+.msg{padding:10px 12px;background:#1b2c47;border-radius:12px;margin:8px 0;max-width:85%;overflow-wrap:anywhere}
+.mine{background:#205bb5;margin-left:auto}
+.msg small{display:block;margin-top:5px}
+.row{display:flex;gap:8px}
+.row input{flex:1;min-width:0}
+.row button{width:90px}
+.hidden{display:none!important}
+#notice{color:#ffc66d;font-size:13px;margin:10px 0}
+</style>
+</head>
+<body>
+<header>
+<h2>KONTAK ADMIN HAMZFT X KYY</h2>
+<div class="sub">Layanan bantuan pelanggan</div>
+</header>
+
+<main>
+<div id="notice"></div>
+
+<section id="home">
+<div class="card">
+<h3>Hubungi Admin</h3>
+<p><small>Masukkan nama kamu untuk memulai percakapan.</small></p>
+<input id="customerName" placeholder="Nama kamu">
+<button onclick="showAdmins()">Pilih Admin</button>
+</div>
+<div class="card">
+<h3>Area Admin</h3>
+<button class="secondary" onclick="showLogin()">Login Admin</button>
+</div>
+</section>
+
+<section id="choose" class="hidden">
+<div class="card">
+<h3>Pilih Admin</h3>
+<div id="adminList">Memuat admin...</div>
+<button class="secondary" onclick="goHome()">Kembali</button>
+</div>
+</section>
+
+<section id="customerChat" class="hidden">
+<div class="card">
+<h3 id="customerTitle">Live Chat</h3>
+<div id="chat"></div>
+<div class="row">
+<input id="customerMessage" placeholder="Tulis pesan...">
+<button onclick="sendCustomer()">Kirim</button>
+</div>
+</div>
+</section>
+
+<section id="login" class="hidden">
+<div class="card">
+<h3>Login Admin</h3>
+<input id="adminId" type="number" placeholder="ID Admin">
+<input id="adminPin" type="password" placeholder="PIN Admin">
+<button onclick="loginAdmin()">Masuk</button>
+<button class="secondary" onclick="goHome()">Kembali</button>
+</div>
+</section>
+
+<section id="adminPanel" class="hidden">
+<div class="card">
+<h3 id="adminTitle">Panel Admin</h3>
+<button class="secondary" onclick="logout()">Keluar</button>
+<h3>Daftar Percakapan</h3>
+<div id="conversationList">Memuat...</div>
+</div>
+<div id="adminChatBox" class="card hidden">
+<h3 id="adminChatTitle">Percakapan</h3>
+<div id="adminChat" ></div>
+<div class="row">
+<input id="adminMessage" placeholder="Balas pesan...">
+<button onclick="sendAdmin()">Kirim</button>
+</div>
+</div>
+</section>
+</main>
+
+<script>
+const SUPABASE_URL = "https://cmdlamumxepsvqmxqeqt.supabase.co";
+const SUPABASE_KEY = "sb_publishable_BPJ4nHH8mWeZE14U2MOZBg_AYejIPkZ";
+const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let admins=[];
+let activeConversation=null;
+let currentAdmin=null;
+let channel=null;
+
+const $ = id => document.getElementById(id);
+function notice(t){$("notice").textContent=t}
+function hideAll(){
+["home","choose","customerChat","login","adminPanel"].forEach(x=>$(x).classList.add("hidden"));
+}
+function goHome(){hideAll();$("home").classList.remove("hidden");notice("")}
+function showLogin(){hideAll();$("login").classList.remove("hidden")}
+function escapeHTML(s){
+return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+async function loadAdmins(){
+const {data,error}=await db.from("admins").select("id,name,admin_level,is_available").order("id");
+if(error)throw error;
+admins=data||[];
+return admins;
+}
+async function showAdmins(){
+const name=$("customerName").value.trim();
+if(!name){notice("Masukkan nama kamu terlebih dahulu.");return}
+hideAll();$("choose").classList.remove("hidden");
+$("adminList").textContent="Memuat admin...";
+try{
+await loadAdmins();
+$("adminList").innerHTML="";
+admins.forEach(a=>{
+const div=document.createElement("div");
+div.className="card admin";
+const info=document.createElement("div");
+info.innerHTML="<b>"+escapeHTML(a.name)+"</b><br><small>Admin "+escapeHTML(a.admin_level)+" · "+(a.is_available?"Tersedia":"Tidak tersedia")+"</small>";
+const btn=document.createElement("button");
+btn.textContent="Pilih";
+btn.disabled=!a.is_available;
+btn.onclick=()=>startConversation(a);
+div.append(info,btn);
+$("adminList").append(div);
+});
+if(!admins.length)$("adminList").textContent="Belum ada admin.";
+}catch(e){notice("Gagal memuat admin: "+e.message)}
+}
+async function startConversation(a){
+const name=$("customerName").value.trim();
+notice("Membuat percakapan...");
+const {data,error}=await db.from("conversations").insert({
+customer_name:name,admin_id:a.id,status:"open"
+}).select("id").single();
+if(error){notice("Gagal membuat chat: "+error.message);return}
+activeConversation=data.id;
+hideAll();$("customerChat").classList.remove("hidden");
+$("customerTitle").textContent="Chat dengan "+a.name;
+await loadCustomerMessages();
+subscribeMessages();
+}
+async function loadCustomerMessages(){
+if(!activeConversation)return;
+const {data,error}=await db.from("messages").select("*").eq("conversation_id",activeConversation).order("created_at");
+if(error){notice("Gagal memuat pesan: "+error.message);return}
+$("chat").innerHTML="";
+(data||[]).forEach(m=>addMessage("chat",m,m.sender_type==="customer"));
+}
+function addMessage(target,m,mine){
+const div=document.createElement("div");
+div.className="msg"+(mine?" mine":"");
+div.innerHTML="<b>"+escapeHTML(m.sender_name)+"</b><br>"+escapeHTML(m.message)+"<small>"+new Date(m.created_at).toLocaleString("id-ID")+"</small>";
+$(target).append(div);
+$(target).scrollTop=$(target).scrollHeight;
+}
+function subscribeMessages(){
+if(channel)db.removeChannel(channel);
+channel=db.channel("chat-"+activeConversation)
+.on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"conversation_id=eq."+activeConversation},payload=>{
+const m=payload.new;
+addMessage("chat",m,m.sender_type==="customer");
+})
+.subscribe();
+}
+async function sendCustomer(){
+const message=$("customerMessage").value.trim();
+if(!message||!activeConversation)return;
+$("customerMessage").value="";
+const {error}=await db.from("messages").insert({
+conversation_id:activeConversation,
+sender_type:"customer",
+sender_name:$("customerName").value.trim(),
+message
+});
+if(error)notice("Pesan gagal dikirim: "+error.message);
+}
+async function loginAdmin(){
+const id=Number($("adminId").value);
+const pin=$("adminPin").value;
+if(!id||!pin){notice("Isi ID dan PIN admin.");return}
+notice("Memeriksa PIN...");
+const {data,error}=await db.rpc("verify_admin_pin",{p_admin_id:id,p_pin:pin});
+if(error){notice("Login gagal: "+error.message);return}
+const verified=data===true||data?.verified===true||data?.success===true;
+if(!verified){notice("ID atau PIN salah.");return}
+const {data:admin,error:e}=await db.from("admins").select("id,name,admin_level").eq("id",id).single();
+if(e||!admin){notice("Data admin tidak ditemukan.");return}
+currentAdmin=admin;
+hideAll();$("adminPanel").classList.remove("hidden");
+$("adminTitle").textContent="Halo, "+admin.name+" · "+admin.admin_level;
+await loadConversations();
+subscribeConversations();
+}
+async function loadConversations(){
+const {data,error}=await db.from("conversations").select("*").eq("admin_id",currentAdmin.id).order("created_at",{ascending:false});
+if(error){notice("Gagal memuat percakapan: "+error.message);return}
+$("conversationList").innerHTML="";
+(data||[]).forEach(c=>{
+const b=document.createElement("button");
+b.className="secondary";
+b.textContent=c.customer_name+" · "+c.status;
+b.onclick=()=>openAdminChat(c);
+$("conversationList").append(b);
+});
+if(!data?.length)$("conversationList").textContent="Belum ada percakapan.";
+}
+function subscribeConversations(){
+if(channel)db.removeChannel(channel);
+channel=db.channel("admin-"+currentAdmin.id)
+.on("postgres_changes",{event:"INSERT",schema:"public",table:"conversations",filter:"admin_id=eq."+currentAdmin.id},()=>loadConversations())
+.subscribe();
+}
+async function openAdminChat(c){
+activeConversation=c.id;
+$("adminChatBox").classList.remove("hidden");
+$("adminChatTitle").textContent="Chat dengan "+c.customer_name;
+const {data,error}=await db.from("messages").select("*").eq("conversation_id",c.id).order("created_at");
+if(error){notice("Gagal memuat pesan: "+error.message);return}
+$("adminChat").innerHTML="";
+(data||[]).forEach(m=>addMessage("adminChat",m,m.sender_type==="admin"));
+if(channel)db.removeChannel(channel);
+channel=db.channel("admin-chat-"+c.id)
+.on("postgres_changes",{event:"INSERT",schema:"public",table:"messages",filter:"conversation_id=eq."+c.id},payload=>{
+addMessage("adminChat",payload.new,payload.new.sender_type==="admin");
+}).subscribe();
+}
+async function sendAdmin(){
+const message=$("adminMessage").value.trim();
+if(!message||!activeConversation||!currentAdmin)return;
+$("adminMessage").value="";
+const {error}=await db.from("messages").insert({
+conversation_id:activeConversation,
+sender_type:"admin",
+sender_name:currentAdmin.name,
+message
+});
+if(error)notice("Pesan gagal dikirim: "+error.message);
+}
+function logout(){
+if(channel)db.removeChannel(channel);
+channel=null;currentAdmin=null;activeConversation=null;
+$("adminChatBox").classList.add("hidden");
+goHome();
+}
+$("customerMessage").addEventListener("keydown",e=>{if(e.key==="Enter")sendCustomer()});
+$("adminMessage").addEventListener("keydown",e=>{if(e.key==="Enter")sendAdmin()});
+goHome();
+</script>
+</body>
+  </html>
+  
