@@ -45,6 +45,7 @@ small{color:#9db4d0}
 <p><small>Masukkan nama kamu untuk memulai percakapan.</small></p>
 <input id="customerName" placeholder="Nama kamu">
 <button onclick="showAdmins()">Pilih Admin</button>
+  <button class="secondary" onclick="resumeCustomerChat()">Buka Chat Sebelumnya</button>
 </div>
 <div class="panel">
 <button class="secondary" onclick="showLogin()">Login Admin</button>
@@ -178,7 +179,35 @@ notice("");
 await loadCustomerMessages();
 refreshTimer=setInterval(loadCustomerMessages,3000);
 }
+async function resumeCustomerChat(){
+const savedId=localStorage.getItem("hamz_customer_conversation");
+const savedToken=localStorage.getItem("hamz_customer_token");
 
+if(!savedId||!savedToken){
+notice("Belum ada chat sebelumnya.");
+return;
+}
+
+activeConversation=savedId;
+customerToken=savedToken;
+
+const {data,error}=await db.rpc("get_customer_messages",{
+p_conversation_id:activeConversation,
+p_customer_token:customerToken
+});
+
+if(error){
+notice("Gagal membuka chat lama: "+error.message);
+return;
+}
+
+hideAll();
+$("customerChat").classList.remove("hidden");
+$("customerTitle").textContent="Chat Sebelumnya";
+renderMessages("customerMessages",data||[]);
+notice("");
+refreshTimer=setInterval(loadCustomerMessages,3000);
+}
 async function loadCustomerMessages(){
 if(!activeConversation||!customerToken)return;
 const {data,error}=await db.rpc("get_customer_messages",{
